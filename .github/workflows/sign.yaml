@@ -51,9 +51,7 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern release.toml --clobber
           got=$(sed -nE 's/^version = "([^"]+)"$/\1/p' release.toml)
           [ "$got" = "$v" ] || { echo "::error::release.toml says $got, the tag says $v"; exit 1; }
-          # exactly the tarballs the manifest names: the shell bundle is
-          # Bifrost.app.tar.gz from v2026.10.21 (Bridge.app.tar.gz before), and
-          # the Bridge-named copy a transition release also carries is not signed
+          # exactly the tarballs the manifest names
           patterns=()
           while read -r name; do patterns+=(--pattern "$name"); done < <(sed -nE 's#^path = "dist/([^"/]+)"$#\1#p' release.toml)
           [ ${#patterns[@]} -gt 0 ] || { echo "::error::release.toml names no dist/ artifact"; exit 1; }
@@ -153,28 +151,15 @@ jobs:
         run: |
           set -euo pipefail
           release=$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets,publishedAt)
-          # Shells before v2026.10.21 fetch only Bridge.app.tar.gz, later ones
-          # Bifrost.app.tar.gz or, until the transition ends, Bridge.app.tar.gz:
-          # while a release carries the Bridge-named copy, announce it so the
-          # old shells update too. It must be the very bundle, .sig included.
+          bundle=Bifrost.app.tar.gz
           names=$(jq -r '.assets[].name' <<<"$release")
-          bundle=
-          for name in Bridge.app.tar.gz Bifrost.app.tar.gz; do
-            grep -qxF "$name" <<<"$names" && grep -qxF "$name.sig" <<<"$names" && { bundle=$name; break; }
-          done
-          if [ -z "$bundle" ]; then
+          if ! grep -qxF "$bundle" <<<"$names" || ! grep -qxF "$bundle.sig" <<<"$names"; then
             echo "::warning::v$VERSION has no shell bundle with its .sig; latest.json left as it is"
             exit 0
           fi
           dir=$RUNNER_TEMP/updater
           gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir "$dir" \
-            --pattern 'B*.app.tar.gz' --pattern 'B*.app.tar.gz.sig'
-          if [ "$bundle" = Bridge.app.tar.gz ] && [ -f "$dir/Bifrost.app.tar.gz" ]; then
-            for ext in "" .sig; do
-              cmp "$dir/Bridge.app.tar.gz$ext" "$dir/Bifrost.app.tar.gz$ext" ||
-                { echo "::error::Bridge.app.tar.gz$ext is not the very bytes of Bifrost.app.tar.gz$ext"; exit 1; }
-            done
-          fi
+            --pattern "$bundle" --pattern "$bundle.sig"
           jq -n \
             --arg version "$VERSION" \
             --arg pub_date "$(jq -r .publishedAt <<<"$release")" \

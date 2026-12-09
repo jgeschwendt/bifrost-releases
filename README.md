@@ -31,7 +31,6 @@ both, and itself, up to date.
 | `bifrost-app-<v>-macos-aarch64.tar.gz` | the app layer, a `mix release` without ERTS |
 | `Bifrost.app.tar.gz` | the macOS shell, a tauri-plugin-updater bundle |
 | `Bifrost.app.tar.gz.sig` | its minisign signature |
-| `Bridge.app.tar.gz` + `.sig` | the same bytes under the shell's old name, during the transition below |
 | `release.toml` | the [packslip](https://packslip.dev/) manifest |
 | `packslip.sigstore.json` | the signed manifest of both tarballs |
 
@@ -45,28 +44,12 @@ re-signs, on `main`:
   from raw.githubusercontent.com), valid 30 days, re-signed after every
   release, weekly, on a withdrawal and on `workflow_dispatch`.
 - `.well-known/latest.json` — the shell's updater manifest, pointing at
-  `https://github.com/jgeschwendt/bifrost-releases/releases/download/v<v>/Bifrost.app.tar.gz`
-  (`Bridge.app.tar.gz` while a release still carries that copy).
+  `https://github.com/jgeschwendt/bifrost-releases/releases/download/v<v>/Bifrost.app.tar.gz`.
 
 `workflow_dispatch` with `tag: v<v>` re-signs that release's packslip first;
 without a tag it re-signs the list only. Keep immutable releases off: the
 packslip is uploaded to a release that is already published. Never delete
 and recreate this repository: the shell's pin names its ID.
-
-## The Bridge → Bifrost transition (2026-10-21)
-
-The shell was Bridge until v2026.10.10 and is Bifrost from v2026.10.21. A
-Bridge shell updates only from `Bridge.app.tar.gz`, so releases carry the
-same signed bundle under that name once more, and `latest.json` announces it
-while they do (Bifrost shells accept both names). The old copy keeps its
-`Bridge.app` folder name in place; a fresh install is `Bifrost.app`.
-
-**Drop the Bridge-named asset once every installed shell is on ≥ 2026.10.21**
-(`plutil -extract CFBundleShortVersionString raw <app>/Contents/Info.plist`):
-the source repository's release stops
-uploading it, and `sign.yaml` then announces `Bifrost.app.tar.gz` by itself. A
-Bridge shell left behind after that never updates again; reinstall it with
-`install.sh`.
 
 ## Withdraw a release
 
